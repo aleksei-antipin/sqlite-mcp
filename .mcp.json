@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "shop-db": {
+      "command": "uv",
+      "args": ["run", "python", "server.py"]
+    }
+  }
+}

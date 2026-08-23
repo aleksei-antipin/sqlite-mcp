@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "shop-db": {
+      "command": "python",
+      "args": ["/absolute/path/to/sqlite-mcp/server.py"],
+      "env": {
+        "SHOP_DB_PATH": "/absolute/path/to/sqlite-mcp/shop.db"
+      }
+    }
+  }
+}

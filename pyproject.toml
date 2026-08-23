@@ -1,0 +1,17 @@
+[project]
+name = "shop-db-mcp"
+version = "1.0.0"
+description = "Read-only MCP server for the shop.db SQLite database"
+requires-python = ">=3.10"
+dependencies = [
+    "mcp>=2.0.0",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.0",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
