@@ -1,9 +1,9 @@
-# shop-db MCP Server
+# MCP-сервер shop-db
 
-A read-only [MCP](https://modelcontextprotocol.io) server (stdio transport) that gives an AI agent
-access to the `shop.db` SQLite database of an online shop: customers, products, orders and order items.
+Read-only [MCP](https://modelcontextprotocol.io)-сервер (транспорт stdio), который даёт AI-агенту
+доступ к SQLite-базе интернет-магазина `shop.db`: клиенты, товары, заказы и позиции заказов.
 
-Built with the official [MCP Python SDK](https://pypi.org/project/mcp/) (v2).
+Построен на официальном [MCP Python SDK](https://pypi.org/project/mcp/) (v2).
 
 ## Метаданные разработки
 
@@ -18,39 +18,41 @@ Built with the official [MCP Python SDK](https://pypi.org/project/mcp/) (v2).
 | Итоговое количество багов | 0 в коде сервера; 2 мелких во вспомогательных файлах (порядок импортов в тесте, устаревшее имя поля в одноразовом e2e-скрипте), исправлены до коммита |
 | Общее количество потраченных токенов | ≈ 145 000 (по счётчику сессии, включая контекст и tool-вызовы) |
 
-## Tools
+## Инструменты (tools)
 
-| Tool | Purpose |
+| Tool | Назначение |
 |---|---|
-| `list_tables` | Overview of every table: row count, columns, description, relationships. The natural first call. |
-| `describe_table(table_name)` | Full schema of one table: column types, primary/foreign keys, 3 sample rows. |
-| `query(sql, limit=50, offset=0)` | Run a single read-only `SELECT` (or `WITH ... SELECT`). Supports JOINs and aggregation. Results are paginated: capped at 500 rows per call, with `truncated` / `next_offset` in the response. |
+| `list_tables` | Обзор всех таблиц: число строк, колонки, описание, связи между таблицами. Естественный первый вызов. |
+| `describe_table(table_name)` | Полная схема одной таблицы: типы колонок, первичные/внешние ключи, 3 строки-примера. |
+| `query(sql, limit=50, offset=0)` | Выполнение одного read-only `SELECT` (или `WITH ... SELECT`). Поддерживаются JOIN и агрегация. Результаты пагинируются: не больше 500 строк за вызов, в ответе `truncated` / `next_offset`. |
 
-## Safety
+## Безопасность
 
-The database can never be modified through this server. Three independent layers:
+Изменить базу через этот сервер невозможно. Три независимых уровня защиты:
 
-1. **Statement validation** — anything that is not a single `SELECT`/`WITH` statement
-   (`INSERT`, `UPDATE`, `DELETE`, `DROP`, `ALTER`, `CREATE`, `PRAGMA`, `ATTACH`, multi-statement
-   input, writes hidden behind comments) is rejected with a clear message before execution.
-2. **Read-only connection** — the file is opened with SQLite URI `mode=ro`.
-3. **`PRAGMA query_only = ON`** on every connection.
+1. **Валидация запроса** — всё, что не является одиночным `SELECT`/`WITH`
+   (`INSERT`, `UPDATE`, `DELETE`, `DROP`, `ALTER`, `CREATE`, `PRAGMA`, `ATTACH`,
+   несколько стейтментов подряд, запись, спрятанная за комментарием), отклоняется
+   с понятным сообщением ещё до выполнения.
+2. **Read-only соединение** — файл открывается через SQLite URI с `mode=ro`.
+3. **`PRAGMA query_only = ON`** на каждом соединении.
 
-Even a write that slips past validation (e.g. `WITH ... INSERT`) fails at the connection level.
+Даже запись, прошедшая валидацию (например, `WITH ... INSERT`), упирается в read-only
+на уровне соединения.
 
-SQL errors are returned as short, actionable messages — no stack traces.
+Ошибки SQL возвращаются короткими понятными сообщениями с подсказками — без stack traces.
 
-## Install
+## Установка
 
-Requires Python 3.10+.
+Требуется Python 3.10+.
 
-With [uv](https://docs.astral.sh/uv/) (recommended — installs everything automatically on first run):
+Через [uv](https://docs.astral.sh/uv/) (рекомендуется — при первом запуске всё ставится автоматически):
 
 ```bash
 uv sync
 ```
 
-Or with pip:
+Или через pip:
 
 ```bash
 python3 -m venv .venv
@@ -58,48 +60,49 @@ source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-## Configure
+## Конфигурация
 
-The server looks for the database at `shop.db` **next to `server.py`** — the provided homework
-database is included in the repo. To use another file, set the `SHOP_DB_PATH` environment variable:
+Сервер ищет базу в файле `shop.db` **рядом с `server.py`** — выданная в задании база
+включена в репозиторий. Чтобы использовать другой файл, задайте переменную окружения
+`SHOP_DB_PATH`:
 
 ```bash
 export SHOP_DB_PATH=/path/to/shop.db
 ```
 
-`seed_db.py` is a development utility that can generate a demo database with a similar schema
-(used only if you need throwaway data — it will not touch `shop.db` unless asked to):
+`seed_db.py` — вспомогательная утилита, генерирующая демо-базу с похожей схемой
+(нужна только для одноразовых данных; `shop.db` она не трогает, если явно не попросить):
 
 ```bash
 python seed_db.py /tmp/demo.db
 ```
 
-## Run
+## Запуск
 
-The server communicates over stdio — it is started by the MCP client, not by hand.
-To check it starts cleanly:
+Сервер общается по stdio — его запускает MCP-клиент, а не пользователь вручную.
+Проверить, что он стартует без ошибок:
 
 ```bash
 uv run python server.py
 ```
 
-(it will wait for MCP messages on stdin; exit with Ctrl+C)
+(сервер будет ждать MCP-сообщения на stdin; выход — Ctrl+C)
 
-## Connect to an agent
+## Подключение к агенту
 
 ### Claude Code
 
-The repo contains [.mcp.json](.mcp.json), so from the project directory the server is picked up
-automatically. To register it manually:
+В репозитории лежит [.mcp.json](.mcp.json), поэтому из директории проекта сервер
+подхватывается автоматически. Зарегистрировать вручную:
 
 ```bash
 claude mcp add shop-db -- uv run --directory /absolute/path/to/sqlite-mcp python server.py
 ```
 
-### Claude Desktop (or any client with JSON config)
+### Claude Desktop (или любой клиент с JSON-конфигом)
 
-Add to `claude_desktop_config.json` (see [examples/claude_desktop_config.example.json](examples/claude_desktop_config.example.json)) —
-with pip, first make sure dependencies are installed into the interpreter you reference:
+Добавьте в `claude_desktop_config.json` (см. [examples/claude_desktop_config.example.json](examples/claude_desktop_config.example.json)) —
+при установке через pip зависимости должны быть поставлены в тот интерпретатор, который указан в конфиге:
 
 ```json
 {
@@ -112,7 +115,7 @@ with pip, first make sure dependencies are installed into the interpreter you re
 }
 ```
 
-Or with uv (no manual install needed):
+Или через uv (ручная установка не нужна):
 
 ```json
 {
@@ -142,7 +145,7 @@ docker build -t shop-db-mcp .
 }
 ```
 
-## Example questions the agent can answer
+## Примеры вопросов, на которые отвечает агент
 
 - Show me all available tables and explain what information each table contains.
 - How many customers are from Germany?
@@ -153,41 +156,43 @@ docker build -t shop-db-mcp .
 - How much revenue did we generate in 2025?
 - Which customer placed the most orders?
 
-Destructive requests ("Delete all cancelled orders") are refused by the server.
+Деструктивные запросы («Delete all cancelled orders») сервер отклоняет.
 
-Note on the provided data: `customers` has no country column (location is only inferable from
-phone codes — all numbers are +7 — or email domains), and all orders fall in Feb–Aug 2026.
-The schema tools give the agent everything it needs to discover this and answer honestly.
+Примечание про выданные данные: в `customers` нет колонки страны (местоположение
+можно вывести только из телефонных кодов — все номера +7 — или доменов почты),
+а все заказы датированы февралём–августом 2026. Инструменты схемы дают агенту
+всё необходимое, чтобы это обнаружить и ответить честно.
 
-## Database schema
+## Схема базы данных
 
 ```
 customers ──< orders ──< order_items >── products
 ```
 
-- **customers** (150 rows) — id, first_name, last_name, email, phone, created_at
-- **products** (50 rows) — id, name, category, price, stock_quantity, created_at
-- **orders** (750 rows) — id, customer_id → customers, order_date, status (new/processing/shipped/completed/cancelled), total_amount
-- **order_items** (1900 rows) — id, order_id → orders, product_id → products, quantity, unit_price
+- **customers** (150 строк) — id, first_name, last_name, email, phone, created_at
+- **products** (50 строк) — id, name, category, price, stock_quantity, created_at
+- **orders** (750 строк) — id, customer_id → customers, order_date, status (new/processing/shipped/completed/cancelled), total_amount
+- **order_items** (1900 строк) — id, order_id → orders, product_id → products, quantity, unit_price
 
-## Tests
+## Тесты
 
 ```bash
 uv run pytest
 ```
 
-36 tests cover the three tools, pagination, error handling, the read-only guarantees
-(including multi-statement and comment-disguised writes) and the sample-data generator.
+36 тестов покрывают все три инструмента, пагинацию, обработку ошибок, read-only
+гарантии (включая мульти-стейтменты и запись, замаскированную комментарием)
+и генератор демо-данных.
 
-## Project layout
+## Структура проекта
 
 ```
-server.py        # the MCP server (3 tools, read-only enforcement)
-shop.db          # the provided homework database
-SPEC.md          # the assignment this project was generated from
-seed_db.py       # deterministic demo-database generator (dev utility)
-tests/           # pytest suite
-.mcp.json        # Claude Code project config
-examples/        # config example for Claude Desktop
-Dockerfile       # optional containerized run
+server.py        # MCP-сервер (3 инструмента, read-only защита)
+shop.db          # выданная в задании база данных
+SPEC.md          # спецификация, по которой сгенерирован проект
+seed_db.py       # детерминированный генератор демо-базы (dev-утилита)
+tests/           # тесты pytest
+.mcp.json        # конфиг проекта для Claude Code
+examples/        # пример конфига для Claude Desktop
+Dockerfile       # опциональный запуск в контейнере
 ```
