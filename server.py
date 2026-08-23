@@ -38,11 +38,16 @@ READ_ONLY_MESSAGE = (
 # Descriptions surfaced by list_tables so an agent understands the schema
 # without extra round-trips. Tables outside this map get an empty description.
 TABLE_DESCRIPTIONS = {
-    "customers": "Shop customers: name, email, country, city, registration date.",
-    "products": "Product catalog: name, category, unit price, stock quantity.",
+    "customers": (
+        "Shop customers: first_name, last_name, email, phone, registration "
+        "date (created_at). There is no country column — location can only be "
+        "inferred from phone country codes or email domains."
+    ),
+    "products": "Product catalog: name, category, unit price, stock quantity, created_at.",
     "orders": (
         "Customer orders: references customers(id) via customer_id; has "
-        "order_date, status (pending/shipped/completed/cancelled) and total_amount."
+        "order_date, status (new/processing/shipped/completed/cancelled) and "
+        "total_amount. Cancelled orders are usually excluded from revenue."
     ),
     "order_items": (
         "Line items of each order: references orders(id) via order_id and "

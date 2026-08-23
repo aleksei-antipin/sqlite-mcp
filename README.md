@@ -5,6 +5,19 @@ access to the `shop.db` SQLite database of an online shop: customers, products, 
 
 Built with the official [MCP Python SDK](https://pypi.org/project/mcp/) (v2).
 
+## Метаданные разработки
+
+Проект полностью сгенерирован AI coding agent (Claude Code, модель Fable 5) по спецификации [SPEC.md](SPEC.md).
+
+| Метрика | Значение |
+|---|---|
+| Размер спецификации в токенах | ≈ 1 800 (cl100k_base; 1 316 в o200k_base) |
+| Запустился ли с первого раза | Да — сервер поднялся по stdio и прошёл все 8 задач + safety-проверку с первого запуска |
+| Количество вспомогательных запросов | 4 (документация MCP SDK через Context7 — 3, проверка версии на PyPI — 1) |
+| Общее количество промптов | 2 (исходная спецификация; подключение реальной shop.db + метаданные) |
+| Итоговое количество багов | 0 в коде сервера; 2 мелких во вспомогательных файлах (порядок импортов в тесте, устаревшее имя поля в одноразовом e2e-скрипте), исправлены до коммита |
+| Общее количество потраченных токенов | ≈ 145 000 (по счётчику сессии, включая контекст и tool-вызовы) |
+
 ## Tools
 
 | Tool | Purpose |
@@ -47,17 +60,18 @@ pip install -r requirements.txt
 
 ## Configure
 
-The server looks for the database at `shop.db` **next to `server.py`** (a generated sample
-database is included in the repo). To use another file, set the `SHOP_DB_PATH` environment variable:
+The server looks for the database at `shop.db` **next to `server.py`** — the provided homework
+database is included in the repo. To use another file, set the `SHOP_DB_PATH` environment variable:
 
 ```bash
 export SHOP_DB_PATH=/path/to/shop.db
 ```
 
-To regenerate the sample database:
+`seed_db.py` is a development utility that can generate a demo database with a similar schema
+(used only if you need throwaway data — it will not touch `shop.db` unless asked to):
 
 ```bash
-python seed_db.py --force
+python seed_db.py /tmp/demo.db
 ```
 
 ## Run
@@ -141,16 +155,20 @@ docker build -t shop-db-mcp .
 
 Destructive requests ("Delete all cancelled orders") are refused by the server.
 
+Note on the provided data: `customers` has no country column (location is only inferable from
+phone codes — all numbers are +7 — or email domains), and all orders fall in Feb–Aug 2026.
+The schema tools give the agent everything it needs to discover this and answer honestly.
+
 ## Database schema
 
 ```
 customers ──< orders ──< order_items >── products
 ```
 
-- **customers** — id, name, email, country, city, created_at
-- **products** — id, name, category, price, stock_quantity
-- **orders** — id, customer_id → customers, order_date, status (pending/shipped/completed/cancelled), total_amount
-- **order_items** — id, order_id → orders, product_id → products, quantity, unit_price
+- **customers** (150 rows) — id, first_name, last_name, email, phone, created_at
+- **products** (50 rows) — id, name, category, price, stock_quantity, created_at
+- **orders** (750 rows) — id, customer_id → customers, order_date, status (new/processing/shipped/completed/cancelled), total_amount
+- **order_items** (1900 rows) — id, order_id → orders, product_id → products, quantity, unit_price
 
 ## Tests
 
@@ -165,8 +183,9 @@ uv run pytest
 
 ```
 server.py        # the MCP server (3 tools, read-only enforcement)
-seed_db.py       # deterministic sample database generator
-shop.db          # generated sample database (replace with the real one if provided)
+shop.db          # the provided homework database
+SPEC.md          # the assignment this project was generated from
+seed_db.py       # deterministic demo-database generator (dev utility)
 tests/           # pytest suite
 .mcp.json        # Claude Code project config
 examples/        # config example for Claude Desktop
